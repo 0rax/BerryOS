@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1.2
-FROM ruby:3.2
+# syntax=docker.io/docker/dockerfile:1.28
+FROM ruby:3.4
 
 WORKDIR /opt/docs
 COPY docs/Gemfile docs/Gemfile.lock /opt/docs/
