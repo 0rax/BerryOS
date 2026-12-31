@@ -8,10 +8,6 @@ search:
   heading_level: 2
   rel_url: true
   button: false
-aux_links:
-  "BerryOS on GitHub":
-    - "https://github.com/0rax/BerryOS"
-aux_links_new_tab: true
 heading_anchors: true
 back_to_top: true
 back_to_top_text: "Back to top"
