@@ -43,9 +43,9 @@ case "$distro/$architecture" in
 esac
 
 section "Step 1: Build root filesystem"
-note "Base OS : $base_os $release"
-note "Version : ${OS_VERSION:-$(date -u +%Y.%m.%d)}"
-note "Arch    : $builder_arch"
+note "Base OS: $base_os $release"
+note "Version: ${OS_VERSION:-$(date -u +%Y.%m.%d)}"
+note "Arch:    $builder_arch"
 
 info "Running Distrobuilder"
 distrobuilder build-dir "$distro/$distro.yaml" "$rootfs" --with-post-files \

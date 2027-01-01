@@ -38,11 +38,11 @@ warn() (
 
 error() {
     { set +x; } 2>/dev/null
-    log "$RED" ERRO "${LOG_CONTEXT:+[$LOG_CONTEXT] }$*"
+    log "$RED" ERRO "$*"
     exit 1
 }
 
-if [ "${DEBUG:-0}" = 1 ]; then
+if [ "${DEBUG:-0}" = 1 ] || [ "${DEBUG:-0}" = true ]; then
     printf -v PS4 '+ %b${0##*/}:${LINENO}:%b ' "$GRAY" "$NC"
     set -x
 fi
