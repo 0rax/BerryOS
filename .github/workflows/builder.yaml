@@ -1,135 +1,91 @@
 name: BerryOS Builder
-run-name: BerryOS/${{ inputs.build_arch }} (${{ inputs.debian_release }}/${{ inputs.os_version }})
+run-name: BerryOS ${{ inputs.distro }}/${{ inputs.build_arch }} (${{ inputs.os_version || 'dated' }})
 
 on:
   workflow_call:
     inputs:
-      debian_release:
+      distro:
         type: string
-        description: "Base Debian release"
+        description: Base distribution
         required: true
-        default: bookworm
       os_version:
         type: string
-        description: "OS Version"
-        default: "nightly"
+        description: BerryOS version (YYYY.MM.DD or nightly)
+        required: false
+      build_date:
+        type: string
+        description: Build date (YYYY-MM-DD)
+        required: false
       build_arch:
         type: string
-        description: "Target architecture"
+        description: Target architecture
         required: true
-        default: armhf
-    outputs:
-      image:
-        description: "Image filename"
-        value: ${{ jobs.image.outputs.filename }}
-      checksum:
-        description: "Image checksum"
-        value: ${{ jobs.image.outputs.checksum }}
-      artifact_id:
-        description: "Artifact name"
-        value: ${{ jobs.image.outputs.artifact_id }}
   workflow_dispatch:
     inputs:
-      debian_release:
+      distro:
         type: choice
-        description: "Base Debian release"
-        required: true
-        default: bookworm
+        description: Base distribution
+        default: debian
         options:
-          - bullseye
-          - bookworm
-          - trixie
+          - alpine
+          - debian
       os_version:
         type: string
-        description: "OS Version"
-        default: "nightly"
+        description: BerryOS version (YYYY.MM.DD or nightly)
       build_arch:
         type: choice
-        description: "Target architecture"
-        required: true
-        default: armhf
+        description: Target architecture
+        default: arm64
         options:
           - armhf
+          - armv7
           - arm64
 
-defaults:
-  run:
-    shell: bash
+permissions:
+  contents: read
 
 jobs:
-  rootfs:
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/0rax/berryos-builder
-      options: --privileged
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.github_token }}
-    env:
-      BUILD_DIR: ${{ github.workspace }}
-      OUTPUT_DIR: ${{ github.workspace }}/out
-      OS_VERSION: ${{ inputs.os_version }}
-      GIT_HASH: ${{ github.sha }}
-      DEBIAN_RELEASE: ${{ inputs.debian_release }}
-      BUILD_ARCH: ${{ inputs.build_arch }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Bootstrap rootfs
-        run: |
-          ./scripts/00-bootstrap.sh
-      - name: Upload rootfs
-        uses: actions/upload-artifact@v4
-        with:
-          name: berryos-${{ inputs.build_arch }}-rootfs
-          path: |
-            out/berryos-${{ inputs.build_arch }}-${{ inputs.debian_release }}-*-rootfs.tar.xz
-            out/berryos-${{ inputs.build_arch }}-${{ inputs.debian_release }}-*-packages.txt
-
   image:
-    needs: rootfs
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/0rax/berryos-builder
-      options: --privileged
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.github_token }}
-      volumes:
-        - berryos-output:/tmp/berryos-output
-    outputs:
-      filename: ${{ steps.checksum.outputs.image }}
-      checksum: ${{ steps.checksum.outputs.checksum }}
-      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
-    env:
-      BUILD_DIR: ${{ github.workspace }}
-      OUTPUT_DIR: ${{ github.workspace }}/out
-      OS_VERSION: ${{ inputs.os_version }}
-      DEBIAN_RELEASE: ${{ inputs.debian_release }}
-      BUILD_ARCH: ${{ inputs.build_arch }}
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download rootfs
-        uses: actions/download-artifact@v4
-        with:
-          name: berryos-${{ inputs.build_arch }}-rootfs
-          path: out/
-      - name: Export image
+        uses: actions/checkout@v6
+      - name: Prepare build
+        id: config
+        env:
+          TARGET: ${{ inputs.distro }}/${{ inputs.build_arch }}
+          OS_VERSION: ${{ inputs.os_version }}
+          BUILD_DATE: ${{ inputs.build_date }}
         run: |
-          ./scripts/10-export.sh
-      - name: Generate checksum
-        id: checksum
+          build_date=${BUILD_DATE:-$(date -u +%Y-%m-%d)}
+          version=${OS_VERSION:-${build_date//-/.}}
+          if ! make -n "$TARGET" >/dev/null; then
+            echo "::error::Unsupported BerryOS target: $TARGET" >&2
+            exit 1
+          fi
+          {
+            echo "build_date=$build_date"
+            echo "os_version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - name: Set up builder
         run: |
-          IMAGE="berryos-${{ inputs.build_arch }}-${{ inputs.debian_release }}-${OS_VERSION//.}.img.xz"
-          sha256sum "out/${IMAGE}" > "out/${IMAGE}.sha256"
-          echo "image=${IMAGE}" | tee -a "${GITHUB_OUTPUT}"
-          echo "checksum=$(cat out/${IMAGE}.sha256)" | tee -a "${GITHUB_OUTPUT}"
-      - name: Upload image
-        id: artifact
-        uses: actions/upload-artifact@v4
+          make setup-builder
+      - name: Build image
+        env:
+          TARGET: ${{ inputs.distro }}/${{ inputs.build_arch }}
+          BUILD_DATE: ${{ steps.config.outputs.build_date }}
+          OS_VERSION: ${{ steps.config.outputs.os_version }}
+        run: |
+          make "${TARGET}" \
+              OS_VERSION="${OS_VERSION}" \
+              BUILD_DATE="${BUILD_DATE}" \
+              GIT_HASH="${GITHUB_SHA}"
+      - name: Verify checksums
+        working-directory: dist
+        run: sha256sum -c ./*-checksums.txt
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
         with:
-          name: berryos-${{ inputs.build_arch }}-image
-          path: |
-            out/${{ steps.checksum.outputs.image }}
-            out/${{ steps.checksum.outputs.image }}.sha256
+          name: berryos-${{ inputs.distro }}-${{ inputs.build_arch }}
+          path: dist/berryos-*
+          if-no-files-found: error
