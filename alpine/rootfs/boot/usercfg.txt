@@ -1,0 +1,1 @@
+# Raspberry Pi hardware configuration. Add device-specific overlays here.

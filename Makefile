@@ -1,71 +1,64 @@
-OS_NAME		?= BerryOS
-OS_VERSION	?= $(shell date --utc "+%Y.%m.%d")
-OS_REPO		?= https://github.com/0rax/BerryOS
-GIT_HASH	?= $(shell git rev-parse HEAD)
-DEBIAN_RELEASE	?= bookworm
+OUTPUT      ?= $(CURDIR)/dist
+SHELL       := /bin/bash
+DEBUG       ?= 0
+GIT_HASH    ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+BUILD_DATE  ?= $(shell date -u +%Y-%m-%d)
+BUILD_DATE  := $(BUILD_DATE)
+ifeq ($(strip $(OS_VERSION)),)
+OS_VERSION  := $(subst -,.,$(BUILD_DATE))
+endif
 
-.DEFAULT: armhf
+export OUTPUT DEBUG OS_VERSION BUILD_DATE GIT_HASH
 
-## Builder rules
+ALPINE_RELEASE ?= 3.25
+DEBIAN_RELEASE ?= trixie
 
-all: armhf arm64
+ALPINE_TARGETS := alpine/armhf alpine/armv7 alpine/arm64
+DEBIAN_TARGETS := debian/armhf debian/arm64
+IMAGE_TARGETS  := $(ALPINE_TARGETS) $(DEBIAN_TARGETS)
 
-builder:
-	$(info [BerryOS] Prepare builder)
+.DEFAULT_GOAL := all
+
+all: alpine debian
+
+alpine: $(ALPINE_TARGETS)
+debian: $(DEBIAN_TARGETS)
+
+$(ALPINE_TARGETS): RELEASE ?= $(ALPINE_RELEASE)
+$(DEBIAN_TARGETS): RELEASE ?= $(DEBIAN_RELEASE)
+
+$(IMAGE_TARGETS):
+	docker compose run --rm --no-tty builder \
+	    ./scripts/build.sh "$@" "$(RELEASE)"
+
+setup-builder:
+	@set -e; \
+	arch=$$(docker info --format '{{.Architecture}}'); \
+	case "$$arch" in \
+		aarch64|arm64) emulators=arm ;; \
+		x86_64|amd64) emulators=arm,arm64 ;; \
+		*) echo "Unsupported Docker architecture: $$arch" >&2; exit 1 ;; \
+	esac; \
+	docker run --privileged --rm tonistiigi/binfmt --install "$$emulators"
 	docker compose build builder
 
-armhf: builder
-	$(info [BerryOS] Build for armhf)
-	docker compose run builder make rootfs image checksums \
-	    OS_NAME="$(OS_NAME)" \
-	    OS_VERSION="$(OS_VERSION)" \
-	    OS_REPO="$(OS_REPO)" \
-	    GIT_HASH="$(GIT_HASH)" \
-	    DEBIAN_RELEASE="$(DEBIAN_RELEASE)" \
-	    BUILD_ARCH=armhf
+prepare-release:
+	@set -e; \
+	case "$(DISTRO)" in \
+		alpine) architectures='["armhf","armv7","arm64"]'; base_release="$(ALPINE_RELEASE)" ;; \
+		debian) architectures='["armhf","arm64"]'; base_release="$(DEBIAN_RELEASE)" ;; \
+		*) echo "Unsupported distribution: $(DISTRO)" >&2; exit 1 ;; \
+	esac; \
+	if [ "$(OS_VERSION)" != nightly ] && ! echo "$(OS_VERSION)" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$$'; then \
+		echo "Invalid BerryOS version: $(OS_VERSION)" >&2; exit 1; \
+	fi; \
+	variant="$(DISTRO) $$base_release $(OS_VERSION)"; \
+	if [ "$(OS_VERSION)" = nightly ]; then variant="$$variant ($(BUILD_DATE))"; fi; \
+	printf 'architectures=%s\n' "$$architectures"; \
+	printf 'base_release=%s\n' "$$base_release"; \
+	printf 'build_date=%s\n' "$(BUILD_DATE)"; \
+	printf 'os_version=%s\n' "$(OS_VERSION)"; \
+	printf 'tag_name=%s/%s\n' "$(DISTRO)" "$(OS_VERSION)"; \
+	printf 'name=BerryOS %s\n' "$$(printf '%s\n' "$$variant" | perl -pe 's/(^|[\s(])([[:alpha:]])/$$1\u$$2/g')"
 
-arm64: builder
-	$(info [BerryOS] Build for arm64)
-	docker compose run builder make rootfs image checksums \
-	    OS_NAME="$(OS_NAME)" \
-	    OS_VERSION="$(OS_VERSION)" \
-	    OS_REPO="$(OS_REPO)" \
-	    GIT_HASH="$(GIT_HASH)" \
-	    DEBIAN_RELEASE="$(DEBIAN_RELEASE)" \
-	    BUILD_ARCH=arm64
-
-.PHONY: all builder armhf arm64
-
-## OS rules
-
-rootfs: BUILD_ARCH ?= armhf
-rootfs:
-	$(info [BerryOS/$(BUILD_ARCH)] Bootstrap rootfs)
-	env OS_NAME=$(OS_NAME) \
-	    OS_VERSION="$(OS_VERSION)" \
-	    OS_REPO="$(OS_REPO)" \
-	    GIT_HASH="$(GIT_HASH)" \
-	    DEBIAN_RELEASE="$(DEBIAN_RELEASE)" \
-	    BUILD_ARCH="$(BUILD_ARCH)" \
-	    ./scripts/00-bootstrap.sh
-
-image: BUILD_ARCH ?= armhf
-image:
-	$(info [BerryOS/$(BUILD_ARCH)] Export image)
-	env OS_NAME=$(OS_NAME) \
-	    OS_VERSION="$(OS_VERSION)" \
-	    DEBIAN_RELEASE="$(DEBIAN_RELEASE)" \
-	    BUILD_ARCH="$(BUILD_ARCH)" \
-	    ./scripts/10-export.sh
-
-checksums: BUILD_ARCH ?= armhf
-checksums:
-	$(info [BerryOS/$(BUILD_ARCH)] Generate checksums)
-	cd out/ \
-	&& sha256sum \
-	    berryos-$(BUILD_ARCH)-$(DEBIAN_RELEASE)-$(subst .,,$(OS_VERSION))-rootfs.tar.xz \
-	    berryos-$(BUILD_ARCH)-$(DEBIAN_RELEASE)-$(subst .,,$(OS_VERSION))-packages.txt \
-	    berryos-$(BUILD_ARCH)-$(DEBIAN_RELEASE)-$(subst .,,$(OS_VERSION)).img.xz \
-	    > berryos-$(BUILD_ARCH)-$(DEBIAN_RELEASE)-$(subst .,,$(OS_VERSION))-checksums.txt \
-
-.PHONY: rootfs image checksums
+.PHONY: all alpine debian $(IMAGE_TARGETS) setup-builder prepare-release

@@ -1,15 +1,11 @@
-# syntax=docker/dockerfile:1.8
-FROM debian:bookworm
+# syntax=docker.io/docker/dockerfile:1.28
+FROM debian:trixie-slim
 
-# Copy binfmt/qemu executables to enable building for other architectures
-COPY --from=multiarch/qemu-user-static:x86_64-aarch64 \
-    /usr/bin/qemu-aarch64-static /usr/bin
-COPY --from=multiarch/qemu-user-static:x86_64-arm \
-    /usr/bin/qemu-arm-static     /usr/bin
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+        ca-certificates curl debian-archive-keyring debootstrap distrobuilder \
+        dosfstools e2fsprogs genimage gnupg make mtools python3 qemu-user-static \
+        rsync xz-utils \
+ && rm -rf /var/lib/apt/lists/*
 
-RUN apt-get update -y -qq \
- && apt-get install -y -qq --no-install-recommends \
-            make debootstrap binfmt-support file \
-            parted kpartx dosfstools zerofree xxd \
-            rsync wget ca-certificates gpg \
-            bc xz-utils eatmydata
+WORKDIR /opt/provision
