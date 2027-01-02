@@ -1,0 +1,5 @@
+# The Alpine firmware package updates these kernel settings on upgrades.
+kernel=vmlinuz-rpi
+initramfs initramfs-rpi followkernel
+arm_64bit=@ARM_64BIT@
+include usercfg.txt

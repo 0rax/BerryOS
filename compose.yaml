@@ -1,15 +1,23 @@
 services:
   builder:
-    image: ghcr.io/0rax/berryos-builder
+    # image: ghcr.io/0rax/berryos-builder:latest
     build:
       context: .
       dockerfile: Dockerfile
     volumes:
-      - .:/opt/bootstrap
-    working_dir: /opt/bootstrap
+      - .:/opt/provision:ro
+      - type: bind
+        source: ${OUTPUT:-./dist}
+        target: /opt/provision/dist
+    environment:
+      - DEBUG
+      - OS_VERSION
+      - BUILD_DATE
+      - GIT_HASH
+    network_mode: bridge
+    working_dir: /opt/provision
     privileged: true
   docs:
-    image: ghcr.io/0rax/berryos-jekyll
     build:
       context: .
       dockerfile: Dockerfile.docs
@@ -26,5 +34,6 @@ services:
       - serve
       - --config
       - _config.yml,_config.docker.yml
+      - --force-polling
       - --host
       - 0.0.0.0

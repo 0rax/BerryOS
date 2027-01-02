@@ -1,22 +1,37 @@
 name: BerryOS Releases
-run-name: BerryOS Release (${{ inputs.debian_release }}/${{ inputs.os_version }})
+run-name: BerryOS Release (${{ inputs.distro }}/${{ inputs.os_version || 'dated' }})
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      debian_release:
-        type: choice
+      distro:
+        type: string
+        description: Base distribution
         required: true
-        description: "Base Debian release"
-        default: bookworm
-        options:
-          - bullseye
-          - bookworm
-          - trixie
       os_version:
         type: string
-        description: "OS Version"
-        default: "nightly"
+        description: BerryOS version (YYYY.MM.DD or nightly)
+        required: false
+      publish:
+        type: boolean
+        description: Publish release
+        default: false
+      prerelease:
+        type: boolean
+        description: Mark release as pre-release
+        default: true
+  workflow_dispatch:
+    inputs:
+      distro:
+        type: choice
+        description: Base distribution
+        default: debian
+        options:
+          - alpine
+          - debian
+      os_version:
+        type: string
+        description: BerryOS version (YYYY.MM.DD or nightly)
       publish:
         type: boolean
         description: Publish release
@@ -26,161 +41,158 @@ on:
         description: Mark release as pre-release
         default: true
 
+permissions:
+  contents: read
+
 concurrency:
-  group: "${{ inputs.debian_release }}-${{ inputs.os_version }}"
-  cancel-in-progress: true
+  group: berryos-release-${{ inputs.distro }}
+  cancel-in-progress: false
 
 jobs:
-  build_armhf:
-    uses: ./.github/workflows/builder.yaml
-    with:
-      debian_release: ${{ inputs.debian_release }}
-      os_version: ${{ inputs.os_version }}
-      build_arch: armhf
-  build_arm64:
-    uses: ./.github/workflows/builder.yaml
-    with:
-      debian_release: ${{ inputs.debian_release }}
-      os_version: ${{ inputs.os_version }}
-      build_arch: arm64
-  changelog:
+  prepare:
     runs-on: ubuntu-latest
     outputs:
-      name: ${{ steps.vars.outputs.name }}
-      tag_name: ${{ steps.vars.outputs.tag_name }}
-      build_date: ${{ steps.vars.outputs.build_date }}
+      base_release: ${{ steps.config.outputs.base_release }}
+      build_date: ${{ steps.config.outputs.build_date }}
+      os_version: ${{ steps.config.outputs.os_version }}
+      tag_name: ${{ steps.config.outputs.tag_name }}
+      name: ${{ steps.config.outputs.name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare release
+        id: config
+        env:
+          DISTRO: ${{ inputs.distro }}
+          OS_VERSION: ${{ inputs.os_version }}
+        run: |
+          make_args=(DISTRO="$DISTRO")
+          if [ -n "$OS_VERSION" ]; then
+            make_args+=(OS_VERSION="$OS_VERSION")
+          fi
+          make -s prepare-release "${make_args[@]}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [armhf, armv7, arm64]
+    uses: $/.github/workflows/builder.yaml
+    with:
+      distro: ${{ inputs.distro }}
+      os_version: ${{ needs.prepare.outputs.os_version }}
+      build_date: ${{ needs.prepare.outputs.build_date }}
+      build_arch: ${{ matrix.arch }}
+
+  changelog:
+    needs: prepare
+    runs-on: ubuntu-latest
+    outputs:
       content: ${{ steps.git-cliff.outputs.content }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Generate variables
-        id: vars
-        shell: bash
+          persist-credentials: false
+      - name: Find previous stable release
+        id: previous
         env:
-          OS_VERSION: ${{ inputs.os_version }}
-          DEBIAN_RELEASE: ${{ inputs.debian_release }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "name=BerryOS ${DEBIAN_RELEASE^} ${OS_VERSION^}" | tee -a "${GITHUB_OUTPUT}"
-          echo "tag_prev=$(gh release view --json tagName -q .tagName || git rev-list --reflog --max-parents=0)" | tee -a "${GITHUB_OUTPUT}"
-          echo "tag_name=${DEBIAN_RELEASE}/${OS_VERSION}" | tee -a "${GITHUB_OUTPUT}"
-          echo "build_date=$(date -u +'%Y-%m-%d')" | tee -a "${GITHUB_OUTPUT}"
-      - name: Generate changelog
-        id: git-cliff
-        uses: orhun/git-cliff-action@v4
-        with:
-          config: .github/cliff.toml
-          args: >
-            --strip=header
-            --tag="${{ steps.vars.outputs.tag_name }}"
-            "${{ steps.vars.outputs.tag_prev }}.."
-        env:
-          GITHUB_REPO: ${{ github.repository }}
-          GITHUB_TOKEN: ${{ github.token }}
-  release:
-    needs: [changelog, build_armhf, build_arm64]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: out/
-          artifact-ids: >
-            ${{ needs.build_armhf.outputs.artifact_id }},
-            ${{ needs.build_arm64.outputs.artifact_id }}
-          merge-multiple: true
-      - name: Create release
-        uses: softprops/action-gh-release@v2
-        if: ${{ inputs.os_version != 'nightly' }}
-        with:
-          tag_name: ${{ needs.changelog.outputs.tag_name }}
-          name: ${{ needs.changelog.outputs.name }}
-          draft: ${{ !inputs.publish }}
-          prerelease: ${{ inputs.prerelease }}
-          target_commitish: ${{ github.sha }}
-          body: |
-            ## Changelog
-
-            ${{ needs.changelog.outputs.content }}
-
-            ## Compatibility
-
-            - `BerryOS/armhf`
-              - Image: [`${{ needs.build_armhf.outputs.image }}`](https://github.com/${{ github.repository }}/releases/download/${{ needs.changelog.outputs.tag_name }}/${{ needs.build_armhf.outputs.image }})
-              - Compatibility: all Raspberry Pi models
-
-            - `BerryOS/arm64`
-              - Image: [`${{ needs.build_arm64.outputs.image }}`](https://github.com/${{ github.repository }}/releases/download/${{ needs.changelog.outputs.tag_name }}/${{ needs.build_arm64.outputs.image }})
-              - Compatibility:
-                - Raspberry Pi 3B, 3B+, 4 B & 400
-                - Compute Module 3, 3+ & 4
-                - Raspberry Pi Zero 2 W
-                - Raspberry Pi 5
-
-            ## Issues
-
-            If you find any issues when using this build, please report them to the [issue tracker](https://github.com/${{ github.repository }}/issues). Make sure to include the content of `/etc/rpi-issue` (also available in `/boot/firmware/issue.txt`) in your report so we can pin-point the specific build you are using.
-          files: out/*
-          fail_on_unmatched_files: true
-      - name: Upsert nightly release
-        uses: softprops/action-gh-release@v2
-        if: ${{ inputs.os_version == 'nightly' }}
-        with:
-          tag_name: ${{ needs.changelog.outputs.tag_name }}
-          name: ${{ needs.changelog.outputs.name }} (${{ needs.changelog.outputs.build_date }})
-          draft: ${{ !inputs.publish }}
-          prerelease: ${{ inputs.prerelease }}
-          target_commitish: ${{ github.sha }}
-          body: |
-            ## Nightly Build
-
-            This is an automated nightly release. It includes daily built versions of the BerryOS images.
-
-            ### Why use a nightly build?
-
-            Nightly builds allow you to make sure you are using an image that includes the latest version of all install packages. Making the initial setup of BerryOS faster.
-
-            It shouldn't be much different than using a stable release, but it might be a bit more unstable, especially during major updates (when BerryOS needs to be synced with the latest changes from Raspberry Pi OS).
-
-            ### Disclaimer
-
-            These builds are provided without any warranty. No manual testing or benchmarks have been performed.
-
-            If you prefer a stable version, please download the [latest stable release](https://github.com/${{ github.repository }}/releases/latest).
-
-            ## Changes since last stable release
-
-            ${{ needs.changelog.outputs.content }}
-
-            ## Compatibility
-
-            - `BerryOS/armhf`
-              - Image: [`${{ needs.build_armhf.outputs.image }}`](https://github.com/${{ github.repository }}/releases/download/${{ needs.changelog.outputs.tag_name }}/${{ needs.build_armhf.outputs.image }})
-              - Compatibility: all Raspberry Pi models
-
-            - `BerryOS/arm64`
-              - Image: [`${{ needs.build_arm64.outputs.image }}`](https://github.com/${{ github.repository }}/releases/download/${{ needs.changelog.outputs.tag_name }}/${{ needs.build_arm64.outputs.image }})
-              - Compatibility:
-                - Raspberry Pi 3B, 3B+, 4 B & 400
-                - Compute Module 3, 3+ & 4
-                - Raspberry Pi Zero 2 W
-                - Raspberry Pi 5
-
-            ## Issues
-
-            If you find any issues when using a nightly build, please report them to the [issue tracker](https://github.com/${{ github.repository }}/issues). Make sure to include the content of `/etc/rpi-issue` (also available in `/boot/firmware/issue.txt`) in your report so we can pin-point the specific build you are using.
-          files: out/*
-          fail_on_unmatched_files: true
-      - name: Update nightly tag
-        uses: actions/github-script@v7
-        if: ${{ inputs.os_version == 'nightly' }}
+          DISTRO: ${{ inputs.distro }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            github.rest.git.updateRef({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              ref: `tags/${{ needs.changelog.outputs.tag_name }}`,
-              sha: context.sha
+            const { execFileSync } = require('node:child_process');
+            const { owner, repo } = context.repo;
+            const pattern = process.env.DISTRO === 'debian'
+              ? /^(?:debian|bookworm|bullseye)\/\d{4}\.\d{2}\.\d{2}$/
+              : /^alpine\/\d{4}\.\d{2}\.\d{2}$/;
+            const releases = await github.paginate(github.rest.repos.listReleases, { owner, repo });
+            const previous = releases.find(({ tag_name, draft, prerelease }) =>
+              !draft && !prerelease && tag_name !== process.env.TAG_NAME && pattern.test(tag_name)
+            )?.tag_name ?? execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).trim();
+            core.setOutput('tag', previous);
+      - name: Generate changelog
+        id: git-cliff
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: .github/cliff.toml
+          args: >-
+            --tag="${{ needs.prepare.outputs.tag_name }}"
+            "${{ steps.previous.outputs.tag }}.."
+        env:
+          GITHUB_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          ASSETS_PREFIX: berryos-${{ inputs.distro }}-${{ needs.prepare.outputs.base_release }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  release:
+    needs: [prepare, build, changelog]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: berryos-${{ inputs.distro }}-*
+          path: dist/
+          merge-multiple: true
+      - name: Verify release artifacts
+        working-directory: dist
+        env:
+          DISTRO: ${{ inputs.distro }}
+          BASE_RELEASE: ${{ needs.prepare.outputs.base_release }}
+          OS_VERSION: ${{ needs.prepare.outputs.os_version }}
+        run: |
+          for arch in armhf armv7 arm64; do
+            prefix="berryos-${DISTRO}-${BASE_RELEASE}-$arch-${OS_VERSION//.}"
+            for suffix in .img.xz -rootfs.tar.xz -packages.txt -checksums.txt; do
+              test -s "$prefix$suffix"
+            done
+            sha256sum -c "$prefix-checksums.txt"
+          done
+      - name: Publish release
+        id: release
+        if: ${{ needs.prepare.outputs.os_version != 'nightly' || inputs.publish }}
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag_name }}
+          name: ${{ needs.prepare.outputs.name }}
+          draft: ${{ !inputs.publish }}
+          prerelease: ${{ needs.prepare.outputs.os_version == 'nightly' || inputs.prerelease }}
+          make_latest: ${{ inputs.publish && !inputs.prerelease && needs.prepare.outputs.os_version != 'nightly' }}
+          target_commitish: ${{ github.sha }}
+          body: ${{ needs.changelog.outputs.content }}
+          files: dist/berryos-*
+          fail_on_unmatched_files: true
+      - name: Update rolling nightly release
+        if: ${{ needs.prepare.outputs.os_version == 'nightly' && inputs.publish }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DISTRO: ${{ inputs.distro }}
+          TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const { owner, repo } = context.repo;
+            const release_id = Number(process.env.RELEASE_ID);
+            const expected = new Set(fs.readdirSync('dist'));
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, { owner, repo, release_id });
+            for (const asset of assets) {
+              if (asset.name.startsWith(`berryos-${process.env.DISTRO}-`) &&
+                  /-nightly[.-]/.test(asset.name) && !expected.has(asset.name)) {
+                await github.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: asset.id });
+              }
+            }
+            await github.rest.git.updateRef({
+              owner, repo,
+              ref: `tags/${process.env.TAG_NAME}`,
+              sha: context.sha,
+              force: true
             });

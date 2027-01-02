@@ -7,7 +7,20 @@ repo = "BerryOS"
 
 [changelog]
 header = """
+{%- set version = get_env(name="TAG_NAME", default="") | split(pat="/") | last -%}
+{%- if version == "nightly" -%}
+> [!WARNING] **Nightly build**
+>
+> This is a rolling nightly build and maybe unstable. Use it for testing or as a
+> way to make the initial setup of BerryOS faster.
+>
+> These builds are provided without any warranty. No manual testing or benchmarks
+> have been performed. [Read more](https://berryos.wiki/docs/faq/#what-are-nightly-builds).
+
+## Changes since last stable release
+{%- else -%}
 ## Changelog
+{%- endif %}
 
 """
 body = """
@@ -42,6 +55,24 @@ footer = """
 **Full Changelog**: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/compare/{{ base }}...HEAD
 {%- else -%}
 **Full Changelog**: https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/commits
+{% endif %}
+
+{% set tag_name = get_env(name="TAG_NAME", default="") %}
+{%- if tag_name != "" -%}
+{%- set tag_url = tag_name | replace(from="/", to="%2F") -%}
+{%- set version = tag_name | split(pat="/") | last | replace(from=".", to="") -%}
+{%- set prefix = get_env(name="ASSETS_PREFIX", default="berryos-unknown") -%}
+## Compatibility
+
+| Architecture | Image | Recommended Raspberry Pi models |
+| --- | --- | --- |
+| `armhf` | [{{ prefix }}-armhf-{{ version }}.img.xz](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/releases/download/{{ tag_url }}/{{ prefix }}-armhf-{{ version }}.img.xz) | Pi 1, Zero and Zero W |
+| `armv7` | [{{ prefix }}-armv7-{{ version }}.img.xz](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/releases/download/{{ tag_url }}/{{ prefix }}-armv7-{{ version }}.img.xz) | Pi 2 |
+| `arm64` | [{{ prefix }}-arm64-{{ version }}.img.xz](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/releases/download/{{ tag_url }}/{{ prefix }}-arm64-{{ version }}.img.xz) | Pi 3, 4, 5 and Zero 2 W; CM3, CM3+, CM4, CM5; Pi 400, Pi 500, Pi 500+ |
+
+## Issues
+
+Report issues in the [issue tracker](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/issues) and include `/etc/rpi-issue` (also available as `issue.txt` on the boot partition).
 {%- endif -%}
 """
 trim = true
@@ -61,4 +92,4 @@ commit_parsers = [
 filter_commits = false
 sort_commits = "oldest"
 recurse_submodules = false
-ignore_tags = "bookworm/nightly"
+ignore_tags = "/nightly$"

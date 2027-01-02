@@ -1,0 +1,2 @@
+PARTUUID=@ROOT_PARTUUID@ / ext4 defaults,noatime 0 1
+PARTUUID=@BOOT_PARTUUID@ /boot/firmware vfat defaults 0 2

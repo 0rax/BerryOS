@@ -1,0 +1,38 @@
+Debian Open Use Logo (debian.svg)
+Copyright (c) 1999 Software in the Public Interest, Inc.
+Created by Raul Silva. Used unmodified under the Creative Commons
+Attribution-ShareAlike 3.0 Unported license.
+Source: https://www.debian.org/logos/openlogo-nd.svg
+Logo information: https://www.debian.org/logos/
+License: https://creativecommons.org/licenses/by-sa/3.0/
+
+Alpine Linux icon (alpine.svg)
+Copyright (c) 2017 Terence Eden (SuperTinyIcons).
+Used unmodified under the MIT license.
+Source: https://alpinelinux.org/alpinelinux-logo-icon.svg
+Project: https://github.com/edent/SuperTinyIcons
+
+GitHub mark (github.svg)
+Copyright (c) 2026 GitHub Inc.
+Used unmodified under the MIT license.
+Source: https://github.com/primer/octicons/blob/main/icons/mark-github-24.svg
+
+MIT License (Alpine Linux icon and GitHub mark)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

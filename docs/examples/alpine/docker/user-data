@@ -1,0 +1,22 @@
+#cloud-config
+hostname: berryos-docker
+manage_etc_hosts: true
+
+users:
+  - name: pi
+    shell: /bin/sh
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    # ssh_authorized_keys:
+    #   - ssh-ed25519 ...
+
+package_update: true
+packages:
+  - docker
+  - docker-openrc
+  - docker-cli-compose
+
+runcmd:
+  - addgroup pi docker
+  - rc-update add docker default
+  - rc-service docker start

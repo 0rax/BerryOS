@@ -1,0 +1,3 @@
+arm_64bit=@ARM_64BIT@
+auto_initramfs=1
+include usercfg.txt

@@ -1,0 +1,1 @@
+root=UUID=@ROOT_UUID@ rootfstype=ext4 modules=sd-mod,usb-storage,ext4,nvme rootwait rw console=tty1 net.ifnames=0 ds=nocloud

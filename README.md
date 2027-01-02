@@ -1,139 +1,253 @@
 # ![BerryOS](docs/assets/berryos-banner.png)
 
-## What is BerryOS ?
+BerryOS is a lightweight Linux distribution for Raspberry Pi, based on Debian/Raspbian or Alpine
+Linux. It is designed to make unattended provisioning of a Raspberry Pi as simple as provisioning a
+cloud instance, using [cloud-init](https://cloud-init.io/).
 
-BerryOS is a lightweight distribution of Raspberry Pi OS, meant to be used as a clean base when configuring a new Raspberry Pi. It focuses on providing a lighter operating system than can be configured headlessly at first boot.
+BerryOS provides minimal, flashable images. Each image boots from a regular disk installation and
+uses cloud-init NoCloud to provision a user, hostname, networking and SSH access on first boot. It
+gives you a clean base for self-hosting services, running containers or deploying dedicated devices.
 
-It was born out of the frustration of not being able to configure Raspberry Pi OS Lite using [`cloud-init`](https://cloud-init.io/) easily and the fact that alternatives such as Ubuntu includes way too many pieces of software by default (such as `snapd` or `unattended-upgrades` which can chew RAM and CPU cycles).
+For installation and first-boot configuration, see the
+[BerryOS documentation](https://berryos.wiki/). This README covers image building and development
+with the Distrobuilder-based pipeline.
 
-## Overview
+## Build targets
 
-### Compatible hardware
+| Distribution | Release | Architectures             |
+| ------------ | ------- | ------------------------- |
+| Debian       | Trixie  | `armhf`, `armv7`, `arm64` |
+| Alpine       | 3.25    | `armhf`, `armv7`, `arm64` |
 
-BerryOS is available in two variant, a 32-bit version called `BerryOS/armhf` and a 64-bit version called `BerryOS/arm64`. Each image should have the same compatibility as their Raspberry Pi OS counterpart meaning:
+See [compatible hardware](https://berryos.wiki/#compatible-hardware) for recommended images by
+Raspberry Pi model.
 
-- `BerryOS/armhf` should be compatible with ALL Raspberry Pi models
-- `BerryOS/arm64` should be compatible with:
-  - Raspberry Pi 3 B
-  - Raspberry Pi 3 B+
-  - Raspberry Pi 4
-  - Raspberry Pi 400
-  - Raspberry Compute Module 3
-  - Raspberry Compute Module 3 +
-  - Raspberry Compute Module 4
-  - Raspberry Pi Zero 2 W
-  - Raspberry Pi 5
+The Debian `armhf` build uses the Raspbian archive, which targets ARMv6 with hardware floating
+point, and the Raspberry Pi `v6` and `v7` kernels. The `armv7` build uses the official Debian
+`armhf` archive and the Raspberry Pi `v7` kernel. The ARM64 build uses the Debian archive and the
+Raspberry Pi `v8` and `2712` kernels. All three use the Raspberry Pi firmware repository. Alpine
+uses its official `linux-rpi` kernel and bootloader packages for each architecture.
 
-Each release is tested on the following hardware:
+## Building
 
-- Raspberry Pi 2 B (`armhf`)
-- Raspberry Pi 3 B (`armhf` & `arm64`)
-- Raspberry Pi 3 B+ (`armhf` & `arm64`)
-
-Due to its nature, it should also provide the same level of compatibility with 3rd party software and hardware as Raspberry Pi OS.
-
-### Similarities and differences with Raspberry Pi OS Lite
-
-The goal of the images provided by BerryOS is to provide a similar user experience to Raspberry Pi OS Lite while including as little pre-installed packages as possible and making unattended provisioning possible.
-
-To do so, BerryOS is bootstrapped from the same base as Raspberry Pi OS Lite with a reduced list of package installed by default and the following changes to the default configuration:
-
-- Addition of [`cloud-init`](https://cloud-init.io/) to handle unattended provisioning at first boot
-- Addition of [`netplan`](https://netplan.io/) to handle Wi-Fi configuration using `cloud-init`
-- `openssh` enabled by default
-- Serial console disabled by default
-- Bluetooth support not configured by default
-- No swapfile configured by default
-- `wpa_supplicant` installed and configured but disabled by default
-- Support for `/boot/config.toml` removed in favor of `cloud-init` (see [#5](https://github.com/0rax/BerryOS/pull/5) and [#15](https://github.com/0rax/BerryOS/pull/15))
-
-On the other hand, some services have been kept as is from Raspberry Pi such as:
-
-- `fake-hwclock` to emulate a hardware clock by committing current date to disk periodically
-- `rngd` to enable random number generation offloading to the hardware (provided by `rng-tools5`)
-- `systemd-timesyncd` to handle network time synchronization (configurable via `cloud-init`)
-
-In the end, BerryOS is just a stripped down version of [Raspberry Pi OS Lite (Stage 2)](https://github.com/RPi-Distro/pi-gen/blob/master/README.md#stage-anatomy) with the addition of `cloud-init` & `netplan`, making it the perfect base to self-host any application your Raspberry Pi.
-
-### Default environment
-
-If not configured using `/boot/firmware/user-data`, BerryOS will be provisioned using its default configuration, this default environment will include the default user accessible via:
-
-- Username: `pi`
-- Password: `raspberry`
-
-To follow [the decision made by the Raspberry Pi OS team in April 2022](https://www.raspberrypi.com/news/raspberry-pi-bullseye-update-april-2022/), access to this default user via SSH will be DISABLED by default. In order to access your system headlessly and configure SSH access, follow the ["Getting started" guide](#getting-started) down below.
-
-This default environment will also try to:
-
-- Enable and configure `eth0` using DHCP
-- Synchronize time with the default NTP pool (`debian.pool.ntp.org`)
-
-## Getting Started
-
-- Download the latest version of BerryOS for your targeted architecture from the [latest release](https://github.com/0rax/BerryOS/releases/latest) and flash it on your SD card using your tool of choice
-- Unplug and re-plug your SD card from your computer to discover newly created partition
-- Open the `user-data` file from the `boot` partition of your SD card with your favorite editor
-- Uncomment `Configure default user access` section and update it to your need
-- We suggest reading through the whole file to see all the possible configuration available before continuing
-- Unmount your SD card, insert it in your Raspberry Pi, plug your Ethernet cable and provide it with power
-- Congratulation, you are now running BerryOS !
-
-A more detailed explanation of most of what can be configured using `cloud-init` is available in [this project documentation](https://berryos.wiki/docs/config/). A set of [example `user-data` file](https://berryos.wiki/docs/examples/) is also available.
-
-## Benchmark
-
-Benchmarked on a Raspberry Pi 3 B+ connected to internet via Ethernet using DHCP running the following commands after first-boot:
-
-- RAM usage: `free -th | mawk '/^Total:/{print $3}'`
-- Running processes: `pstree -Ta` (removing the current user session, i.e: `login -p` & `systemctl --user` processes)
-- Disk usage: `findmnt -no USED /`
-- Pre-installed packages: `dpkg --get-selections | wc -l`
-
-Download and image sizes have been calculated using `ls -l --block-size=M`.
-
-### `BerryOS/armhf`
-
-| Stat                   | BerryOS Bookworm (2024.07.21) | RaspiOS Lite Bookworm (2024-07-04) |
-| ---------------------- | ----------------------------- | ---------------------------------- |
-| RAM usage              | 99M                           | 110M                               |
-| Running processes      | 10                            | 16                                 |
-| Disk usage             | 880M                          | 1.7G                               |
-| Pre-installed packages | 333                           | 603                                |
-| Download size          | 361M                          | 500M                               |
-| Image size             | 1344M                         | 2512M                              |
-
-### `BerryOS/arm64`
-
-| Stat                   | BerryOS Bookworm (2024.07.21) | RaspiOS Lite Bookworm (2024-07-04) |
-| ---------------------- | ----------------------------- | ---------------------------------- |
-| RAM usage              | 116M                          | 131M                               |
-| Running processes      | 10                            | 16                                 |
-| Disk usage             | 856M                          | 1.8G                               |
-| Pre-installed packages | 310                           | 590                                |
-| Download size          | 288M                          | 432M                               |
-| Image size             | 1296M                         | 2704M                              |
-
-## Development
-
-The BerryOS toolchain (a set of provisioning scripts) is build to run inside a Docker container and is controlled using Docker Compose. In order to build BerryOS locally you will need to have the following software installed:
-
-- [Docker](https://docs.docker.com/engine/)
-- [Docker Compose](https://docs.docker.com/compose/)
-- [GNU Make](https://www.gnu.org/software/make/)
-
-Before proceeding with using the toolchain, you will need enable `binfmt_misc` support in your Docker host kernel. To do so you can run the following command:
+The Makefile builds images using the included Docker Compose builder service. The builder requires
+filesystem and chroot privileges and operates on temporary build directories. It does not write to
+physical disks.
 
 ```sh
-docker run --rm --privileged multiarch/qemu-user-static:register
+make all      # All six images (default)
+make alpine   # All Alpine architectures
+make debian   # All Debian architectures
+
+make alpine/armhf
+make alpine/armv7
+make alpine/arm64
+make debian/armhf
+make debian/armv7
+make debian/arm64
 ```
 
-This will allow the boostrapping scripts to run non-native binary format (such as `arm7` or `aarch64` binaries) on your system.
+The Docker host must support executing the target architecture's binaries, either natively or via a
+compatible QEMU user-mode `binfmt_misc` handler. Apple Silicon needs ARM32 emulation for the 32-bit
+builds.
+
+When using Docker, initialize the builder with:
+
+```sh
+make setup-builder
+```
+
+This detects the Docker host's architecture, registers the required emulators with
+[tonistiigi/binfmt](https://github.com/tonistiigi/binfmt) (`arm` on ARM64, `arm,arm64` on AMD64),
+and builds or refreshes the local builder image.
+
+The Docker builder contains the build tools only. It mounts the current checkout read-only at
+`/opt/provision` and the output directory read-write at `/opt/provision/dist`, so changes to the
+image definitions and rootfs overlays do not require rebuilding the container. The default release
+is Trixie for Debian and 3.25 for Alpine. Override these with `DEBIAN_RELEASE` and `ALPINE_RELEASE`,
+respectively. Both distributions use `arm64` in build targets and artifact names; Distrobuilder uses
+`aarch64` internally. The output directory defaults to `dist/` and can be overridden with
+`OUTPUT=/path/to/output`.
+
+Run `make clean` to remove generated BerryOS artifacts from the output directory.
+
+Enable shell tracing for the build scripts with `DEBUG=1`, for example:
+
+```sh
+make alpine/arm64 DEBUG=1
+```
+
+To run the scripts manually, open a shell in the builder image:
+
+```sh
+docker compose run --rm builder bash
+./scripts/build.sh alpine/arm64 3.25
+```
+
+The script defaults to `./dist`, which is mounted read-write from the host in the builder container.
+Pass an output directory as the third argument to override it.
+
+The scripts can also run directly as root in a Linux VM with the tools from the Dockerfile
+installed, including Distrobuilder 3.2 or newer and genimage 18 or newer.
+
+Build versions default to the current UTC date (`YYYY.MM.DD`). To produce a nightly build, set
+`OS_VERSION=nightly`:
+
+```sh
+make all OS_VERSION=nightly
+```
+
+The build version, nightly build date and source commit are recorded in `/etc/rpi-issue` and
+`issue.txt` on the boot partition.
+
+Each build writes four files with the version in the filename, for example:
+
+```text
+berryos-alpine-3.25-arm64-20261231.img.xz
+berryos-alpine-3.25-arm64-20261231-rootfs.tar.xz
+berryos-alpine-3.25-arm64-20261231-packages.txt
+berryos-alpine-3.25-arm64-20261231-checksums.txt
+```
+
+The rootfs archive contains the full boot and system trees before disk partitioning. It can be used
+as a distrobuilder `rootfs-http` source for downstream images. The
+`scripts/steps/30-package-image.sh` helper takes a prepared rootfs directory and an `.img` or
+`.img.xz` output path, and assembles the FAT32 boot and ext4 root partitions with genimage:
+
+```sh
+sudo ./scripts/steps/30-package-image.sh alpine /path/to/rootfs /path/to/berryos.img
+```
+
+The rootfs templates use filesystem UUID placeholders on Alpine and PARTUUID placeholders on Debian
+in `/etc/fstab` and the Pi kernel command line. The image packer resolves them for each image and
+restores the input files afterwards. Debian keeps its firmware partition mounted at `/boot/firmware`
+and Alpine uses `/boot`, so distribution kernel upgrades update the boot partition.
+
+## Testing in QEMU
+
+Use the standalone launcher to boot a local BerryOS or Raspberry Pi OS Lite `.img.xz` or `.img`
+without flashing an SD card. On macOS, install the host tools with Homebrew:
+
+```sh
+brew install qemu mtools dtc xz
+```
+
+On Debian-based Linux hosts, install `qemu-system-arm`, `qemu-utils`, `mtools`,
+`device-tree-compiler` and `xz-utils`.
+
+```sh
+./scripts/test-qemu.sh dist/berryos-alpine-3.25-arm64-20261231.img.xz
+./scripts/test-qemu.sh dist/berryos-debian-trixie-arm64-20261231.img.xz
+./scripts/test-qemu.sh /path/to/raspios-trixie-arm64-lite.img.xz
+./scripts/test-qemu.sh --arch armhf /path/to/raspios-trixie-armhf-lite.img.xz
+```
+
+BerryOS image architecture is detected from its filename. Other images default to `arm64`; pass
+`--arch armhf` for a 32-bit Raspberry Pi OS Lite image. The launcher selects these QEMU machines:
+
+| Architecture | QEMU machine       |
+| ------------ | ------------------ |
+| `arm64`      | `raspi3b` (Pi 3 B) |
+| `armv7`      | `raspi2b` (Pi 2 B) |
+| `armhf`      | `raspi0` (Pi Zero) |
+
+QEMU boots the kernel and device tree extracted from a temporary copy of the image's boot partition;
+an initramfs is loaded when present. The temporary SD card is resized to 4 GiB by default; override
+it with `--disk-size 8G` or `--disk-size 512M`. Sizes must be powers of two, and the selected size
+must fit the input image; QEMU rejects non-power-of-two SD card sizes. BerryOS images are seeded
+with DHCP for QEMU's USB network interface (`usb0`); other images keep their existing configuration.
+The launcher adjusts the temporary device tree for the Pi 3 serial console and Pi Zero
+power-management emulation. Each invocation starts a fresh instance. Press `Ctrl-A`, then `x`, to
+quit and discard the temporary disk.
+
+For an interactive BerryOS Alpine test, pass `docs/examples/alpine/qemu/user-data` as the second
+argument. This seed enables password login on the serial console of the disposable test instance and
+starts a serial getty on Alpine. You can also supply your own `user-data` file when launching a
+BerryOS image. The test script currently supports seed overrides for BerryOS images only.
+
+```sh
+./scripts/test-qemu.sh dist/berryos-alpine-3.25-arm64-20261231.img.xz docs/examples/alpine/qemu/user-data
+```
+
+After cloud-init finishes, log in with `pi` / `berryos` and check its status:
+
+```sh
+cloud-init status --long
+lsblk
+ip addr
+```
+
+For SSH testing, include your public key in `user-data` and set `SSH_PORT=2222` when launching QEMU,
+then connect with `ssh -p 2222 pi@127.0.0.1`.
+
+QEMU uses software emulation and bypasses the Raspberry Pi firmware and its `config.txt` processing.
+The first boot may take a few minutes, especially on the 32-bit boards. It is useful for checking
+the kernel, root filesystem, cloud-init and userspace. Firmware, Wi-Fi, GPIO and other
+hardware-specific behavior still require a physical Pi.
+
+## Releases
+
+BerryOS publishes independent dated and rolling nightly releases for each distribution. The upstream
+base release is included in the release title and artifact names.
+
+| Distribution | Dated release tag   | Nightly release tag                                                             |
+| ------------ | ------------------- | ------------------------------------------------------------------------------- |
+| Debian       | `debian/YYYY.MM.DD` | [`debian/nightly`](https://github.com/0rax/BerryOS/releases/tag/debian/nightly) |
+| Alpine       | `alpine/YYYY.MM.DD` | [`alpine/nightly`](https://github.com/0rax/BerryOS/releases/tag/alpine/nightly) |
+
+The GitHub Actions release workflow builds every supported architecture for the selected
+distribution. Dated releases can be prepared manually by dispatching the `BerryOS Releases`
+workflow. Rolling nightly releases are rebuilt daily at 02:00 UTC using the base releases defined in
+the Makefile.
+
+## Provisioning a device
+
+Flash the `.img.xz` using Raspberry Pi Imager or another image writer. On the `bootfs` partition,
+edit `user-data` to add an authorized SSH public key, and set the hostname and a unique instance ID
+in `meta-data`. Ethernet uses DHCP by default. Edit `network-config` for a device's network and
+Wi-Fi requirements.
+
+The image starts with a locked `pi` account and no SSH keys. Supply a key before booting if you need
+remote access. Cloud-init grows the last partition and filesystem, creates the user and generates
+per-device SSH host keys.
+
+The cloud-init configuration, Raspberry Pi kernel/firmware, networking and SSH packages are the
+common base. Device-specific services are configured after flashing.
+
+## Source layout
+
+- `alpine/alpine.yaml` and `debian/debian.yaml` define the packages, repositories and
+  distribution-specific build actions.
+- `alpine/rootfs/` and `debian/rootfs/` mirror their destinations in the installed filesystem,
+  including distribution-specific cloud-init defaults. Distrobuilder copies the selected tree before
+  the post-files actions.
+- `cloud-init/` contains the shared seed files copied onto either boot partition.
+- `scripts/common.sh` provides shared logging and optional shell tracing.
+- `scripts/build.sh` orchestrates the numbered build steps and manages their temporary workspace.
+- `scripts/steps/10-bootstrap.sh` builds the root filesystem with Distrobuilder.
+- `scripts/steps/20-prepare-rootfs.sh` prepares and validates the root filesystem, then exports the
+  rootfs archive and package manifest to `dist/`.
+- `scripts/steps/30-package-image.sh` uses `genimage.cfg` to assemble and compress the Pi image
+  directly into `dist/`.
+- `scripts/steps/40-checksums.sh` generates checksums for the artifacts in `dist/`.
+
+## References
+
+- [Original BerryOS](https://github.com/0rax/BerryOS)
+- [Distrobuilder build-dir](https://linuxcontainers.org/distrobuilder/docs/latest/howto/build/)
+- [genimage](https://github.com/pengutronix/genimage)
+- [Cloud-init NoCloud](https://docs.cloud-init.io/en/latest/reference/datasources/nocloud.html)
+- [QEMU Raspberry Pi machines](https://www.qemu.org/docs/master/system/arm/raspi.html)
 
 ## Acknowledgements
 
-This project has been heavily inspired by the work previously done by the team at [Hypriot](https://github.com/hypriot) for their HypriotOS. It was the starting point of this project and this project wouldn't exist without it.
+This project has been heavily inspired by the work previously done by the team at
+[Hypriot](https://github.com/hypriot) for their HypriotOS. It was the starting point of this project
+and this project wouldn't exist without it.
 
-The [RPi-Distro/pi-gen](https://github.com/RPi-Distro/pi-gen), [RPi-Distro/raspi-config](https://github.com/RPi-Distro/raspi-config) & [RPi-Distro/raspberrypi-sys-mods](https://github.com/RPi-Distro/raspberrypi-sys-mods/) projects have also been very helpful when tackling some hardware specific issues and optimizing image creation.
+The [RPi-Distro/pi-gen](https://github.com/RPi-Distro/pi-gen),
+[RPi-Distro/raspi-config](https://github.com/RPi-Distro/raspi-config) &
+[RPi-Distro/raspberrypi-sys-mods](https://github.com/RPi-Distro/raspberrypi-sys-mods/) projects have
+also been very helpful when tackling some hardware specific issues and optimizing image creation.
 
 To the team responsible for those great pieces of software, thank you !

@@ -1,0 +1,3 @@
+# Give each deployed Pi a unique instance-id before its first boot.
+instance-id: berryos
+local-hostname: berry

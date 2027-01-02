@@ -1,0 +1,43 @@
+# https://rumdl.dev/global-settings/
+[global]
+disable = ["MD033"]
+extend-enable = ["MD060", "MD070"]
+
+flavor = "gfm"
+line_length = 100
+
+respect_gitignore = true
+exclude = [
+  "dist",
+]
+
+# https://rumdl.dev/global-settings/#per-file-flavor
+[per-file-flavor]
+"docs/**/*.md" = "jekyll"
+"**/*.mdx" = "mdx"
+"notebooks/**/*.qmd" = "quarto"
+
+[per-file-ignores]
+"docs/**/*.md" = ["MD025", "MD022"]
+"docs/_includes/**/*.md" = ["MD041"]
+
+# https://rumdl.dev/md013/
+[MD013]
+code-blocks = false
+tables = false
+headings = true
+paragraphs = true
+blockquotes = true
+strict = false
+reflow = true
+reflow-mode = "default"
+atomic-spans = false
+
+# https://rumdl.dev/md060/
+[MD060]
+style = "aligned"           # Options: "aligned", "aligned-no-space", "compact", "tight", "any"
+max-width = 0                # Default: inherit from MD013's line-length
+column-align = "auto"        # Options: "auto", "left", "center", "right"
+column-align-header = "auto" # Override alignment for header row only
+column-align-body = "auto"   # Override alignment for body rows only
+loose-last-column = false    # Cap last column at header width when true
