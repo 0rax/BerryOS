@@ -1,7 +1,7 @@
 #cloud-config
 # Add your SSH public key before booting the image.
 users:
-  - name: berry
+  - name: pi
     shell: /bin/sh
     lock_passwd: true
     sudo: ALL=(ALL) NOPASSWD:ALL
