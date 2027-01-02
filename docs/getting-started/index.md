@@ -21,10 +21,10 @@ permalink: /docs/getting-started/
 
 BerryOS is available in two variants. Both use cloud-init for initial configuration.
 
-| Distribution                            | Choose it if you want                                                   |
-| --------------------------------------- | ----------------------------------------------------------------------- |
-| {% include distro.html name="debian" %} | Familiar Raspberry Pi OS tooling, APT and Debian package compatibility. |
-| {% include distro.html name="alpine" %} | A lightweight base with APK, musl libc and OpenRC.                      |
+| Distribution                            | Choose it if you want                                                                                 |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| {% include distro.html name="debian" %} | The Raspberry Pi community and hardware ecosystem, with APT, systemd and broad package compatibility. |
+| {% include distro.html name="alpine" %} | The lightest base for containers and small system services, using APK, musl libc and OpenRC.          |
 
 If you are unsure, start with Debian.
 
@@ -35,10 +35,12 @@ each device family.
 
 {% include hardware.md %}
 
-Both distributions provide dedicated ARMv6 (`armhf`) and ARMv7 (`armv7`) images. The Debian `armhf`
-image uses the Raspbian package archive, while `debian/armv7` uses the official Debian `armhf`
-archive with Raspberry Pi kernels and firmware. Choose `arm64` on 64-bit-capable models whenever
-possible.
+Both distributions provide dedicated ARMv6 (`armhf`), ARMv7 (`armv7`) and 64-bit (`arm64`) images.
+The Debian variant uses Raspbian for `armhf` to retain compatibility with ARMv6 devices, and
+the official Debian package archives for `armv7` and `arm64`. All three use Raspberry Pi kernels
+and firmware. Alpine uses its own package archives for all three architectures.
+
+Choose `arm64` on 64-bit-capable models whenever possible.
 
 ## 3. Download and flash the image
 

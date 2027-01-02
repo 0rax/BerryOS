@@ -186,6 +186,8 @@ packages:
         - wpa_supplicant
         - wireless-regdb
         - dhcpcd
+        - chrony
+        - chrony-openrc
 
 files:
   - path: /
@@ -218,6 +220,7 @@ actions:
           rc-update add "$service" boot
       done
       rc-update add sshd default
+      rc-update add chronyd default
       rc-update add local default
       setup-cloud-init
 

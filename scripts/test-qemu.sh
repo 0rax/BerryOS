@@ -118,16 +118,10 @@ case "$architecture" in
 esac
 
 initramfs_required=0
-if [ "$is_berryos" -eq 1 ]; then
-    case "$distro/$architecture" in
-        alpine/arm64|alpine/armv7|alpine/armhf|debian/arm64|debian/armhf) ;;
-        *) error "Unsupported BerryOS architecture: $distro/$architecture" ;;
-    esac
-    if [ "$distro" = alpine ]; then
-        initramfs_required=1
-        kernel=vmlinuz-rpi
-        initramfs=initramfs-rpi
-    fi
+if [ "$distro" = alpine ]; then
+    initramfs_required=1
+    kernel=vmlinuz-rpi
+    initramfs=initramfs-rpi
 fi
 
 if [ -n "$user_data" ] && [ "$is_berryos" -eq 0 ]; then
@@ -215,8 +209,8 @@ EOF
     if [ -n "$user_data" ]; then
         info "Installing test user-data"
         mcopy_boot -o "$user_data" q:/user-data
-    else
-        note "Pass docs/examples/qemu/user-data as the second argument to enable serial login"
+    elif [ "$distro" = alpine ]; then
+        note "Pass docs/examples/alpine/qemu/user-data as the second argument to enable serial login"
     fi
 fi
 

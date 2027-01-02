@@ -2,6 +2,7 @@ image:
   distribution: debian
   release: trixie
   architecture: aarch64
+  variant: debian
   description: BerryOS Debian
 
 source:
@@ -249,13 +250,14 @@ packages:
   cleanup: true
   repositories:
     - name: sources.list
-      architectures: [arm64]
+      variants: [debian]
       url: |-
         deb https://deb.debian.org/debian {{ image.release }} main contrib non-free non-free-firmware
         deb https://deb.debian.org/debian {{ image.release }}-updates main contrib non-free non-free-firmware
         deb https://deb.debian.org/debian-security {{ image.release }}-security main contrib non-free non-free-firmware
     - name: sources.list
       architectures: [armhf]
+      variants: [raspbian]
       url: deb [arch=armhf signed-by=/etc/apt/trusted.gpg.d/sources.list.asc] https://archive.raspbian.org/raspbian {{ image.release }} main contrib non-free rpi firmware
       key: |-
         -----BEGIN PGP PUBLIC KEY BLOCK-----
@@ -369,9 +371,14 @@ packages:
     - action: install
       flags: [--no-install-recommends]
       architectures: [armhf]
+      variants: [raspbian]
       packages:
         - raspbian-archive-keyring
         - linux-image-rpi-v6
+    - action: install
+      flags: [--no-install-recommends]
+      architectures: [armhf]
+      packages:
         - linux-image-rpi-v7
 
 files:

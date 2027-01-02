@@ -13,8 +13,9 @@ export OUTPUT DEBUG OS_VERSION BUILD_DATE GIT_HASH
 ALPINE_RELEASE ?= 3.25
 DEBIAN_RELEASE ?= trixie
 
-ALPINE_TARGETS := alpine/armhf alpine/armv7 alpine/arm64
-DEBIAN_TARGETS := debian/armhf debian/arm64
+ARCHITECTURES  := armhf armv7 arm64
+ALPINE_TARGETS := $(addprefix alpine/,$(ARCHITECTURES))
+DEBIAN_TARGETS := $(addprefix debian/,$(ARCHITECTURES))
 IMAGE_TARGETS  := $(ALPINE_TARGETS) $(DEBIAN_TARGETS)
 
 .DEFAULT_GOAL := all
@@ -31,6 +32,11 @@ $(IMAGE_TARGETS):
 	docker compose run --rm --no-tty builder \
 	    ./scripts/build.sh "$@" "$(RELEASE)"
 
+clean:
+	@test -n "$(OUTPUT)"
+	rm -f -- "$(OUTPUT)"/berryos-*.img.xz "$(OUTPUT)"/berryos-*-rootfs.tar.xz \
+	    "$(OUTPUT)"/berryos-*-packages.txt "$(OUTPUT)"/berryos-*-checksums.txt
+
 setup-builder:
 	@set -e; \
 	arch=$$(docker info --format '{{.Architecture}}'); \
@@ -45,8 +51,8 @@ setup-builder:
 prepare-release:
 	@set -e; \
 	case "$(DISTRO)" in \
-		alpine) architectures='["armhf","armv7","arm64"]'; base_release="$(ALPINE_RELEASE)" ;; \
-		debian) architectures='["armhf","arm64"]'; base_release="$(DEBIAN_RELEASE)" ;; \
+		alpine) base_release="$(ALPINE_RELEASE)" ;; \
+		debian) base_release="$(DEBIAN_RELEASE)" ;; \
 		*) echo "Unsupported distribution: $(DISTRO)" >&2; exit 1 ;; \
 	esac; \
 	if [ "$(OS_VERSION)" != nightly ] && ! echo "$(OS_VERSION)" | grep -Eq '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$$'; then \
@@ -54,11 +60,10 @@ prepare-release:
 	fi; \
 	variant="$(DISTRO) $$base_release $(OS_VERSION)"; \
 	if [ "$(OS_VERSION)" = nightly ]; then variant="$$variant ($(BUILD_DATE))"; fi; \
-	printf 'architectures=%s\n' "$$architectures"; \
 	printf 'base_release=%s\n' "$$base_release"; \
 	printf 'build_date=%s\n' "$(BUILD_DATE)"; \
 	printf 'os_version=%s\n' "$(OS_VERSION)"; \
 	printf 'tag_name=%s/%s\n' "$(DISTRO)" "$(OS_VERSION)"; \
 	printf 'name=BerryOS %s\n' "$$(printf '%s\n' "$$variant" | perl -pe 's/(^|[\s(])([[:alpha:]])/$$1\u$$2/g')"
 
-.PHONY: all alpine debian $(IMAGE_TARGETS) setup-builder prepare-release
+.PHONY: all alpine debian $(IMAGE_TARGETS) clean setup-builder prepare-release

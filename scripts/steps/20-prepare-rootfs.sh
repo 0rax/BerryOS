@@ -67,7 +67,9 @@ else
         test -s "$boot/kernel8.img" || error "Missing or empty $boot_mount/kernel8.img"
         test -s "$boot/kernel_2712.img" || error "Missing or empty $boot_mount/kernel_2712.img"
     else
-        test -s "$boot/kernel.img" || error "Missing or empty $boot_mount/kernel.img"
+        if [ "$architecture" = armhf ]; then
+            test -s "$boot/kernel.img" || error "Missing or empty $boot_mount/kernel.img"
+        fi
         test -s "$boot/kernel7.img" || error "Missing or empty $boot_mount/kernel7.img"
     fi
     test -s "$rootfs/usr/lib/systemd/system/cloud-init-local.service" || error "Missing or empty cloud-init-local.service"

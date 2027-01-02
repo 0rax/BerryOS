@@ -16,30 +16,25 @@ project=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$project"
 mkdir -p "$rootfs"
 
-builder_arch=$architecture
-base_os=${distro^}
+case "$architecture" in
+    armhf) builder_arch=armhf ;;
+    armv7) builder_arch=armv7l ;;
+    arm64) builder_arch=aarch64 ;;
+    *) error "Unsupported BerryOS architecture: $architecture" ;;
+esac
+
 source_options=()
-case "$distro/$architecture" in
-    alpine/armv7)
-        base_os="Alpine Linux"
-        builder_arch=armv7l
+case "$distro" in
+    alpine) base_os="Alpine Linux" ;;
+    debian)
+        base_os=Debian
+        if [ "$architecture" = armhf ]; then
+            base_os=Raspbian
+            builder_arch=armv7l
+            source_options=(-o image.variant=raspbian -o source.url=https://archive.raspbian.org/raspbian)
+        fi
         ;;
-    alpine/arm64)
-        base_os="Alpine Linux"
-        builder_arch=aarch64
-        ;;
-    alpine/armhf)
-        base_os="Alpine Linux"
-        ;;
-    debian/armhf)
-        base_os=Raspbian
-        builder_arch=armv7l
-        source_options=(-o source.url=https://archive.raspbian.org/raspbian)
-        ;;
-    debian/arm64)
-        builder_arch=aarch64
-        ;;
-    *) error "Unsupported BerryOS build: $distro/$architecture" ;;
+    *) error "Unsupported BerryOS distribution: $distro" ;;
 esac
 
 section "Step 1: Build root filesystem"

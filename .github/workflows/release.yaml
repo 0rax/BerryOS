@@ -52,7 +52,6 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      architectures: ${{ steps.config.outputs.architectures }}
       base_release: ${{ steps.config.outputs.base_release }}
       build_date: ${{ steps.config.outputs.build_date }}
       os_version: ${{ steps.config.outputs.os_version }}
@@ -78,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(needs.prepare.outputs.architectures) }}
+        arch: [armhf, armv7, arm64]
     uses: ./.github/workflows/builder.yaml
     with:
       distro: ${{ inputs.distro }}
@@ -147,11 +146,7 @@ jobs:
           BASE_RELEASE: ${{ needs.prepare.outputs.base_release }}
           OS_VERSION: ${{ needs.prepare.outputs.os_version }}
         run: |
-          case "$DISTRO" in
-            alpine) architectures=(armhf armv7 arm64) ;;
-            debian) architectures=(armhf arm64) ;;
-          esac
-          for arch in "${architectures[@]}"; do
+          for arch in armhf armv7 arm64; do
             prefix="berryos-${DISTRO}-${BASE_RELEASE}-$arch-${OS_VERSION//.}"
             for suffix in .img.xz -rootfs.tar.xz -packages.txt -checksums.txt; do
               test -s "$prefix$suffix"

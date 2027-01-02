@@ -8,12 +8,16 @@ if [ "$#" -lt 2 ] || [ "$#" -gt 3 ] || [ -z "${2:-}" ]; then
 fi
 
 target=$1
-case "$target" in
-    alpine/arm64|alpine/armhf|alpine/armv7|debian/arm64|debian/armhf) ;;
-    *) error "Unsupported BerryOS target: $target" ;;
-esac
 distro=${target%/*}
 architecture=${target##*/}
+case "$distro" in
+    alpine|debian) ;;
+    *) error "Unsupported BerryOS distribution: $distro" ;;
+esac
+case "$architecture" in
+    armhf|armv7|arm64) ;;
+    *) error "Unsupported BerryOS architecture: $architecture" ;;
+esac
 release=$2
 output=${3:-./dist}
 export LOG_CONTEXT="$distro/$architecture"

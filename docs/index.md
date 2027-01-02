@@ -43,8 +43,13 @@ unattended provisioning from the first boot.
 
 ### {% include distro.html name="alpine" %}
 
-Based on Alpine Linux, with its Raspberry Pi kernel and firmware packages. Choose Alpine if you want
-a smaller system using APK, musl libc and OpenRC.
+Based on Alpine Linux, with its Raspberry Pi kernel and firmware packages. Alpine provides a smaller
+base using APK, musl libc and OpenRC, making it a good fit for container hosts, small services and
+devices with limited resources. Alpine supports Raspberry Pi hardware, but the wider ecosystem of
+hardware-specific software and community resources is largely centered on Raspberry Pi OS and
+Debian.
+
+See the [FAQ]({{ '/docs/faq/' | relative_url }}#why-are-there-two-variants-of-berryos) for details.
 
 ## Compatible hardware
 

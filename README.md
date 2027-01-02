@@ -69,6 +69,8 @@ respectively. Both distributions use `arm64` in build targets and artifact names
 `aarch64` internally. The output directory defaults to `dist/` and can be overridden with
 `OUTPUT=/path/to/output`.
 
+Run `make clean` to remove generated BerryOS artifacts from the output directory.
+
 Enable shell tracing for the build scripts with `DEBUG=1`, for example:
 
 ```sh
