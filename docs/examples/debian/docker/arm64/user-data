@@ -20,7 +20,7 @@ apt:
   preserve_sources_list: true
   sources:
     docker-ce.list:
-      source: "deb https://download.docker.com/linux/debian bullseye stable"
+      source: "deb [arch=arm64] https://download.docker.com/linux/debian trixie stable"
       key: |
         -----BEGIN PGP PUBLIC KEY BLOCK-----
 
@@ -91,6 +91,8 @@ package_upgrade: false
 packages:
   - docker-ce
   - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
   - docker-compose-plugin
 
 ## Start and enable docker & add the default user to the docker group

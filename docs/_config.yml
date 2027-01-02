@@ -9,9 +9,24 @@ search:
   rel_url: true
   button: false
 heading_anchors: true
+callouts:
+  note:
+    title: Note
+    color: blue
+  tip:
+    title: Tip
+    color: green
+  important:
+    title: Important
+    color: purple
+  warning:
+    title: Warning
+    color: yellow
+  caution:
+    title: Caution
+    color: red
 back_to_top: true
 back_to_top_text: "Back to top"
-footer_content: "Copyright &copy; 2025 JP \"0rax\" Roemer. Distributed under an <a href=\"https://github.com/0rax/BerryOS/tree/main/LICENSE\">ISC license.</a>"
 gh_edit_link: true
 gh_edit_link_text: "Edit this page on GitHub."
 gh_edit_repository: "https://github.com/0rax/BerryOS"
@@ -21,3 +36,4 @@ gh_edit_view_mode: "tree"
 pa_domain: berryos.wiki
 plugins:
   - jekyll-sitemap
+  - jekyll-redirect-from

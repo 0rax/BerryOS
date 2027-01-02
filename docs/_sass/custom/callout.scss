@@ -1,0 +1,38 @@
+// Use readable callout accents and a consistent background in both themes.
+$callout-colors: (
+  note: #0969da,
+  tip: #1a7f37,
+  important: #8250df,
+  warning: #9a6700,
+  caution: #cf222e
+);
+
+@if $color-scheme == dark {
+  $callout-colors: (
+    note: #58a6ff,
+    tip: #56d364,
+    important: #bc8cff,
+    warning: #e3b341,
+    caution: #ff7b72
+  );
+}
+
+@each $callout, $accent in $callout-colors {
+  p.#{$callout},
+  blockquote.#{$callout},
+  p.#{$callout}-title,
+  blockquote.#{$callout}-title {
+    color: $body-text-color;
+    background-color: mix($accent, $body-background-color, 6%);
+    border-color: $accent;
+
+    &::before,
+    > .#{$callout}-title {
+      color: $accent;
+    }
+  }
+
+  blockquote.#{$callout}-title > p:first-child {
+    color: $accent;
+  }
+}

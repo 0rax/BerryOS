@@ -1,0 +1,20 @@
+#cloud-config
+# Serial console access for disposable QEMU test instances.
+users:
+  - name: pi
+    shell: /bin/sh
+    lock_passwd: false
+    plain_text_passwd: berryos
+    sudo: ALL=(ALL) NOPASSWD:ALL
+
+ssh_pwauth: false
+runcmd:
+  - |
+    if [ -f /etc/alpine-release ]; then
+      for tty in ttyAMA0 ttyAMA1; do
+        if [ -c "/dev/$tty" ]; then
+          printf '%s::respawn:/sbin/getty -L 115200 %s vt100\n' "$tty" "$tty" >> /etc/inittab
+        fi
+      done
+      kill -HUP 1
+    fi

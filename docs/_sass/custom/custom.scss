@@ -1,3 +1,6 @@
+@import "custom/callout";
+
+// Add custom header actions as icon buttons
 .header-actions {
   display: flex;
   flex-shrink: 0;
@@ -33,17 +36,22 @@
   outline-offset: 2px;
 }
 
-.header-icon svg {
+.header-icon svg,
+.header-icon img {
   width: 1.25rem;
   height: 1.25rem;
   pointer-events: none;
 }
 
+// Light/Dark mode theme switcher
 .theme-sun { display: block; }
 .theme-moon { display: none; }
 
 @if $color-scheme == dark {
   .site-logo {
+    filter: invert(1);
+  }
+  .header-icon img {
     filter: invert(1);
   }
   img[src$="berryos-banner.png"] {
@@ -60,4 +68,71 @@ div.listingblock div.content,
 figure.highlight pre,
 figure.highlight :not(pre) > code {
   border: 0;
+}
+
+// Keep first-level navigation sections expanded and hide their toggles.
+.site-nav > .nav-list > .nav-list-item > .nav-list {
+  display: block;
+}
+
+.site-nav > .nav-list > .nav-list-item > .nav-list-expander {
+  display: none;
+}
+
+// Custom label with icon for distro
+.distro-label {
+  white-space: nowrap;
+
+  img {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.25em;
+    vertical-align: -0.12em;
+    object-fit: contain;
+  }
+}
+
+// Homepage download buttons
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  justify-content: space-evenly;
+}
+
+.btn.download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-left: $sp-2;
+  background: var(--download-bg);
+  color: var(--download-fg, #fff);
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--download-bg), white 12%);
+  }
+
+  img {
+    width: 1.25em;
+    height: 1.25em;
+    object-fit: contain;
+    filter: brightness(0) invert(var(--download-icon-invert, 1));
+  }
+}
+
+.download-debian { --download-bg: #a80030; }
+.download-alpine { --download-bg: #0d597f; }
+
+.download-github {
+  --download-bg: #24292f;
+
+  @if $color-scheme == dark {
+    --download-bg: #e6edf3;
+    --download-fg: #24292f;
+    --download-icon-invert: 0;
+  }
 }

@@ -20,7 +20,7 @@ apt:
   preserve_sources_list: true
   sources:
     azlux.list:
-      source: "deb https://packages.azlux.fr/debian/ bullseye main"
+      source: "deb https://packages.azlux.fr/debian/ trixie main"
       key: |
         -----BEGIN PGP PUBLIC KEY BLOCK-----
 
@@ -80,22 +80,32 @@ package_upgrade: true
 package_reboot_if_required: true
 packages:
   - log2ram
+  - rsync
 
 ## Create config files
 write_files:
-  - path: /etc/systemd/journald.conf
+  - path: /etc/apt/preferences.d/log2ram.pref
+    permissions: "0644"
+    owner: root:root
+    content: |
+      Package: log2ram
+      Pin: origin packages.azlux.fr
+      Pin-Priority: 1001
+  - path: /etc/systemd/journald.conf.d/99-log2ram.conf
     permissions: "0644"
     owner: root:root
     content: |
       [Journal]
       SystemMaxUse=16M
   - path: /etc/log2ram.conf
+    defer: true
     permissions: "0644"
     owner: "root:root"
     content: |
       ## Configuration file for Log2Ram (https://github.com/azlux/log2ram) under MIT license.
       SIZE=64M
-      MAIL=false
+      NOTIFICATION=false
+      JOURNALD_AWARE=true
       PATH_DISK="/var/log"
       ZL2R=false
       COMP_ALG=lz4

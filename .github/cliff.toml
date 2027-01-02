@@ -15,7 +15,7 @@ header = """
 > way to make the initial setup of BerryOS faster.
 >
 > These builds are provided without any warranty. No manual testing or benchmarks
-> have been performed. [Read more](https://berryos.wiki/docs/nightly/).
+> have been performed. [Read more](https://berryos.wiki/docs/faq/#what-are-nightly-builds).
 
 ## Changes since last stable release
 {%- else -%}
@@ -69,6 +69,7 @@ footer = """
 | Architecture | Image | Raspberry Pi |
 | --- | --- | --- |
 | `armhf` | [{{ prefix }}-armhf-{{ version }}.img.xz](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/releases/download/{{ tag_url }}/{{ prefix }}-armhf-{{ version }}.img.xz) | Pi 1, Zero, Zero W and original Pi 2 |
+| `armv7` | [{{ prefix }}-armv7-{{ version }}.img.xz](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/releases/download/{{ tag_url }}/{{ prefix }}-armv7-{{ version }}.img.xz) | Pi 2, Pi 3 and Zero 2 W |
 | `arm64` | [{{ prefix }}-arm64-{{ version }}.img.xz](https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}/releases/download/{{ tag_url }}/{{ prefix }}-arm64-{{ version }}.img.xz) | Pi 3, 4, 5 and Zero 2 W |
 {% elif distro == "alpine" -%}
 | Architecture | Image | Raspberry Pi |
