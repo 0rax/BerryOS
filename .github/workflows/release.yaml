@@ -59,7 +59,9 @@ jobs:
       name: ${{ steps.config.outputs.name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Prepare release
         id: config
         env:
@@ -78,7 +80,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [armhf, armv7, arm64]
-    uses: ./.github/workflows/builder.yaml
+    uses: $/.github/workflows/builder.yaml
     with:
       distro: ${{ inputs.distro }}
       os_version: ${{ needs.prepare.outputs.os_version }}
@@ -92,15 +94,16 @@ jobs:
       content: ${{ steps.git-cliff.outputs.content }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Find previous stable release
         id: previous
         env:
           DISTRO: ${{ inputs.distro }}
           TAG_NAME: ${{ needs.prepare.outputs.tag_name }}
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const { execFileSync } = require('node:child_process');
@@ -115,7 +118,7 @@ jobs:
             core.setOutput('tag', previous);
       - name: Generate changelog
         id: git-cliff
-        uses: orhun/git-cliff-action@v4
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
           config: .github/cliff.toml
           args: >-
@@ -134,7 +137,7 @@ jobs:
       contents: write
     steps:
       - name: Download artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: berryos-${{ inputs.distro }}-*
           path: dist/
@@ -156,7 +159,7 @@ jobs:
       - name: Publish release
         id: release
         if: ${{ needs.prepare.outputs.os_version != 'nightly' || inputs.publish }}
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ needs.prepare.outputs.tag_name }}
           name: ${{ needs.prepare.outputs.name }}
@@ -169,7 +172,7 @@ jobs:
           fail_on_unmatched_files: true
       - name: Update rolling nightly release
         if: ${{ needs.prepare.outputs.os_version == 'nightly' && inputs.publish }}
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           DISTRO: ${{ inputs.distro }}
           TAG_NAME: ${{ needs.prepare.outputs.tag_name }}

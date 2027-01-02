@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/zizmorcore/zizmor/20a726c7e15a11ca82e2503fd6c1e65611f0c884/support/zizmor.schema.json
+
+rules:
+  anonymous-definition:
+    disable: true
+  superfluous-actions:
+    disable: true
